@@ -34,3 +34,16 @@ data/minijev/
 
 # Phase 5 downloaded Kaggle outputs (large, regenerable)
 artifacts/
+
+# Private working files: notes, reviews and tool state, never published
+/SESSION_HANDOFF.md
+/INTERVIEW_PREP*
+/pointwise-due-diligence.md
+/docs/designs/pointwise-next-steps.md
+/docs/designs/pointwise-portfolio-plan.md
+/project explanation document.html
+/research_notes/
+/graphify-out/
+/.venv-gpu/
+/.serena/
+/.claude/

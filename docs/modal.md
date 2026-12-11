@@ -10,14 +10,15 @@ the shutdown drain in `docs/production.md` still apply) behind `@modal.web_serve
 | Secret | `pointwise-key` | `POINTWISE_API_KEY` |
 | Secret | `pointwise-grafana` | `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` (create it first: `docs/monitoring.md`) |
 | Volume | `pointwise-weights` | `state.pt` and `metrics.json` from the same run (the server refuses a mismatched pair) |
-| Image | built from `requirements-serve.txt`, torch 2.11.0 (`cu128`) | the code, plus the Qwen3-1.7B-Base download, baked in at build time |
+| Image | built from `requirements-serve.txt`, torch 2.11.0 (`cu128`) | the code, plus the Qwen3-1.7B-Base download (about 3.4 GB), baked in at build time, so the first build is slow |
 | App | `pointwise`, GPU `T4`, `min_containers=0`, `max_containers=1`, `scaledown_window=60`, `max_inputs=16` | one server; the server has a single GPU lock and cache, so never raise `max_containers` |
 
 ## Deploy
 
 ```bash
 pip install modal && modal setup
-export KEY=$(openssl rand -hex 24)                       # keep it; never paste it into logs or chats
+git lfs pull && ls -lh weights/state.pt                  # must be about 74 MB, not a pointer file
+export KEY=$(openssl rand -hex 24)                       # keep it; never paste it into logs or chats; empty means no auth
 modal secret create pointwise-key POINTWISE_API_KEY=$KEY
 # Required by deploy/modal_app.py: create pointwise-grafana as in docs/monitoring.md (monitoring setup)
 modal volume create pointwise-weights
@@ -27,15 +28,16 @@ modal serve deploy/modal_app.py      # temporary URL, stops with Ctrl-C
 modal deploy deploy/modal_app.py     # permanent URL
 ```
 
-Use the URL that ends in `.modal.run`, not the `modal.com/apps/...` dashboard link (that one returns "Method Not Allowed").
+To deploy the demo page as well, follow `docs/modal-demo.md`. Use the URL that ends in `.modal.run`, not the `modal.com/apps/...` dashboard link (that one returns "Method Not Allowed").
 `state.pt` is in Git LFS: `ls -lh weights/state.pt` must show about 74 MB, not a pointer file.
 
 ## Check it
 
+To send the README's example request, use the service's `.modal.run` URL in place of `localhost:8000`.
 `/healthz` answers 200, `POST /v1/systemone` with the key answers 200, and with a wrong key answers 401. Use
 `-d @file.json` for the body (a body that starts with `@` is read as a file name by curl).
 
-## Measured (one session, 2026-11-03; the request body in the README quickstart, 60 input tokens)
+## Measured (one session, 2026-11-03; the example request in the README, 60 input tokens)
 
 | What | Result |
 |---|---|

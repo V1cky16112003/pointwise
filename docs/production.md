@@ -21,9 +21,10 @@ so a Jev or Kev client can call it unchanged. There are three question types:
 outcome.
 
 **Uses it must not have:**
-- **Automated decisions that rely on the confidence number.** Calibration missed its gate: pooled out-of-domain ECE is
-  0.056, against a target of 0.05.
-- **"Answer only when confident" filtering.** Ranking answers by confidence barely works (Cov@5% is 0.004).
+- **Automated decisions that rely on the probabilities or on `confidence`.** Calibration missed its gate: pooled
+  out-of-domain ECE is 0.056, against a target of 0.05. That was measured on the top probability; `confidence` is a
+  different number (section 4).
+- **"Answer only when confident" filtering.** Ranking answers by their top probability barely works (Cov@5% is 0.004).
 - **Emotion or paraphrase tasks**, where it loses to untrained baselines.
 - **States longer than the 384 tokens it was trained on.** No one has measured accuracy on them.
 
@@ -39,8 +40,13 @@ The server refuses to start in either of these cases:
 - the `best_step` in `metrics.json` is not the step stored in `state.pt`;
 - either file is missing, either file is unreadable, or T is not positive.
 
-Both files are mounted at run time and are never baked into the image. To get them, follow README, "Run it in Docker",
-step 1.
+Both files are tracked in this repo under `weights/` (`state.pt`, about 74 MB, through Git LFS; a copy is also in the
+Kaggle dataset `v1cky1611/pointwise-run3-weights`). They are mounted at run time and are never baked into the image.
+
+```bash
+git lfs pull                       # makes weights/state.pt the real file, not a pointer
+ls -lh weights/state.pt weights/metrics.json
+```
 
 **Base model and the Hugging Face cache.** On first start, Qwen3-1.7B-Base (about 3.4 GB) downloads into `HF_HOME`.
 Keep that directory on a persistent volume so that a restart does not download it again. In the step 7 test, start-up
@@ -55,15 +61,31 @@ network (`reports/pointwise-load.md`, "First real start").
 Budget at least 5 GB of free GPU memory per instance. Run one instance per GPU. The process holds a single GPU lock, a
 single queue and a single state cache, so it must run as one worker.
 
-**Docker.** The README section "Run it in Docker" has the build command, the `docker run` line, an example call and a
-clean stop. The image runs `python -m src.serve_main` as PID 1. Its built-in `HEALTHCHECK` probes `/healthz`, with a
+**Docker.** You need the NVIDIA Container Toolkit.
+
+```bash
+docker build -t pointwise .
+export KEY="$(openssl rand -hex 24)"
+docker run --rm --gpus 1 -p 8000:8000 --stop-timeout 30 \
+  -v "$PWD/weights:/weights:ro" -v pointwise-hf-cache:/home/app/.cache/huggingface \
+  -e POINTWISE_WEIGHTS=/weights/state.pt -e POINTWISE_METRICS=/weights/metrics.json \
+  -e POINTWISE_API_KEY="$KEY" \
+  pointwise
+```
+
+Wait for `/readyz` to return 200, then send the example request in the README ("Run it"). To stop cleanly, use
+`docker stop <container>`, which sends SIGTERM: `/readyz` fails at once so a load balancer stops routing to the
+container, new data requests get 503, and requests already running finish within `POINTWISE_SHUTDOWN_GRACE_S`.
+
+The image runs `python -m src.serve_main` as PID 1. Its built-in `HEALTHCHECK` probes `/healthz`, with a
 start period long enough for the first download.
 
 **Bare process.** On a host that has the `requirements-serve.txt` pins and torch 2.11.0+cu128:
 
 ```bash
+export KEY="$(openssl rand -hex 24)"     # clients send this key
 POINTWISE_WEIGHTS=weights/state.pt POINTWISE_METRICS=weights/metrics.json \
-POINTWISE_API_KEY="$(openssl rand -hex 24)" POINTWISE_HOST=0.0.0.0 \
+POINTWISE_API_KEY="$KEY" POINTWISE_HOST=0.0.0.0 \
 python -m src.serve_main
 ```
 
@@ -78,6 +100,8 @@ Always start it with `python -m src.serve_main`, not with plain `uvicorn src.ser
 
 ## 3. Configuration
 
+Most deployments only set `POINTWISE_WEIGHTS`, `POINTWISE_METRICS` and `POINTWISE_API_KEY`.
+
 The server reads every variable once, at start-up. A bad value stops it before it listens, with a line that starts
 with `FATAL:`. The table below is checked against the code by `tests/test_production_doc.py`, in both directions,
 together with each default.
@@ -86,7 +110,7 @@ together with each default.
 |---|---|---|---|
 | `POINTWISE_WEIGHTS` | unset | path to run 3's `state.pt`; this or `ADAPTER_DIR` is required | FATAL at start if missing or unreadable |
 | `POINTWISE_METRICS` | unset | path to the `metrics.json` that matches the weights; required with `POINTWISE_WEIGHTS` | FATAL at start if missing, if its `best_step` is another step, or if T <= 0 |
-| `POINTWISE_DEVICE` | unset | a torch device; unset means `cuda` if available, else `cpu` | an invalid device fails at start |
+| `POINTWISE_DEVICE` | unset | a torch device; unset means `cuda` if available, then Apple's `mps`, else `cpu` | an invalid device fails at start |
 | `POINTWISE_MERGE_LORA` | `1` | `0` or `1`; `1` folds the adapter into the weights | FATAL at start for any other value |
 | `POINTWISE_API_KEY` | unset | non-empty ASCII with no surrounding whitespace; unset means **no auth** | FATAL at start if invalid; 401 for a missing or wrong key on every path except `/healthz` and `/readyz` |
 | `POINTWISE_MAX_STATE_TOKENS` | `4096` | integer >= 1 and <= `POINTWISE_MAX_REQUEST_TOKENS` | FATAL at start; per request, 422 `context_overflow` |
@@ -128,6 +152,16 @@ not help, and it should simply get no traffic. So point restarts at `/healthz` a
 | 503 + `Retry-After: 1` | `shutting_down` | the server is draining after a shutdown signal |
 | 503 | `pointwise_not_configured` | the server started without `POINTWISE_WEIGHTS` |
 | 500 | `decision_failed` / `internal_error` | an unexpected error; the body never carries caller text or exception text |
+
+**Reading the answer.** `probabilities` holds one number per option, rounded to 4 decimals. `confidence` is a 0-1
+certainty score, not the probability of being right:
+- for `choice` it is `(p_max - 1/K) / (1 - 1/K)`, where `p_max` is the top probability and `K` the number of options;
+  0 means all options are equal and 1 means certain. With three options, a top probability of 0.548 gives 0.322.
+- for `score` it measures how tightly the probability sits around the most likely level.
+- `noul` has no `confidence`, only p(yes).
+
+The calibration figures in section 7 were measured on the top probability (`src/pointwise/metrics.py`), never on
+`confidence`. The formulas are in `src/pointwise/schema.py`.
 
 **Request ids.** Each request gets an id:
 - If the caller sends an `X-Request-Id` of 1-64 characters from `[A-Za-z0-9._-]`, the server keeps it.
@@ -200,7 +234,8 @@ p95 is already twice a single request's time. All 1,165 200 responses (warm-up, 
 503 with `Retry-After: 1`. None got a 500. The 503s took 260 ms median and 302 ms max.
 
 **Shutdown** (`reports/pointwise-load.md`, "Shutdown"): SIGTERM was sent under 16-client load. `/readyz` answered 503
-within 30 ms. All 32 in-flight requests finished with 200, and the process exited 2.9 s after the signal (grace 25 s).
+within 30 ms. All 32 requests sent before the signal finished with 200, and the process exited 2.9 s after it (grace 25 s).
+In the later open-loop run, 30 of 31 finished with 200 and one got 503; exit took 2.8 s.
 
 **Start-up and memory:** 14.6 s to ready with the model cached; 3,637 MiB after load and a 4,569 MiB peak
 (`reports/pointwise-load.md`, "First real start").
@@ -244,20 +279,24 @@ Dockerfile's 900 s start period. Point liveness at `/healthz` only. A busy GPU m
 `/readyz` already takes a stuck instance out of rotation.
 
 For a plain load balancer, health-check `/readyz` every 5 s, mark the instance down after 1 failure and up after 2
-successes. With Docker, use `docker stop` (README step 4) and give it `--stop-timeout` above the grace.
+successes. With Docker, use `docker stop` (section 2) and give it `--stop-timeout` above the grace.
 
 **Alerting.** An *SLO* (service-level objective) is a target you promise, for example "99% of requests answered, with
-p95 under 600 ms". Alert when you are breaking it, not on every individual error. These are suggested starting points:
+p95 under 600 ms". Alert when you are breaking it, not on every individual error. None is set up
+today. These are suggested starting points, using the metrics in `docs/monitoring.md`:
 
 | Alert on | Expression (PromQL sketch) | Why |
 |---|---|---|
-| instance not ready | `pointwise_ready == 0` for 2 min | draining, failed load, or stuck GPU |
 | stuck GPU | `pointwise_gpu_busy_seconds > 10` | a single request normally takes about 0.15 s |
 | overload | `rate(pointwise_overload_rejections_total[5m]) > 0` | clients are getting 503s: add instances |
 | errors | `rate(pointwise_requests_total{status=~"5..",route="/v1/systemone"}[5m])`, excluding overload | 500s are bugs |
 | latency SLO | p95 from `pointwise_request_duration_seconds_bucket` above your target | load past the sizing rule |
 | queue building | `pointwise_queue_waiting > 4` for 5 min | in flight is past the ~600 ms point |
 | auth noise | `rate(pointwise_requests_total{status="401"}[5m])` high | a misconfigured client or probing |
+
+There is no metric for "not ready"; probe `/readyz` for that. On an always-on host a running server pushes metrics even
+when idle, so alert on missing data: `absent(pointwise_container_uptime_seconds_total)` means it is down. On a
+scale-to-zero host, missing data may only mean idle, and each probe wakes the GPU.
 
 **Deploy.** Use rolling replacement:
 1. Start the new instance.
@@ -283,8 +322,9 @@ Two rollbacks need no new artefacts:
 
 | Limitation | Number | Source |
 |---|---|---|
-| Calibration gate missed | pooled OOD ECE after T 0.056 (0.0561) vs target 0.05; merged on the served path 0.0576 | `reports/pointwise-results.md`, `reports/merged_check.json` |
-| Weak confidence ranking | Cov@5% on pooled OOD 0.004 (Qwen2.5-1.5B-Instruct 0.171): confidence cannot pick a low-error subset | `reports/pointwise-results.md` |
+| Less accurate overall than an untrained instruct model | pooled OOD accuracy 0.678 vs 0.698 for Qwen2.5-1.5B-Instruct: -2.0 points [-4.0, -0.1], borderline | `reports/pointwise-results.md` |
+| Calibration gate missed | pooled OOD ECE after T 0.056 (0.0561) vs target 0.05, and vs 0.052 for Qwen2.5-1.5B-Instruct; measured on the top probability, not on `confidence`; merged on the served path 0.0576 | `reports/pointwise-results.md`, `reports/merged_check.json` |
+| Weak confidence ranking | Cov@5% on pooled OOD 0.004 (Qwen2.5-1.5B-Instruct 0.171): the top probability cannot pick a low-error subset | `reports/pointwise-results.md` |
 | Loses on Emotion and PAWS | Emotion -8.0 points [-11.8, -4.2] vs its own untrained base; vs Qwen2.5-1.5B-Instruct, PAWS -5.8 [-9.6, -2.0] and Emotion -4.4 [-8.0, -1.0] | `reports/pointwise-results.md` |
 | Long states unvalidated | trained on states <= 384 tokens (`--max-state` 384); latency measured at 524-526 tokens; accuracy above the 384 tokens it was trained on never measured, although the limit allows 4,096 | `src/pointwise/train.py`, `reports/pointwise-load.md` |
 | Cold p95 over the 150 ms target | 160.4 ms, 10.4 ms over (cache hit 58.4 ms meets it) | `reports/pointwise-serving.md` |

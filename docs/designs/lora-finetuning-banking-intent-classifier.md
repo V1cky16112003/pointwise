@@ -78,7 +78,7 @@ LoRA-tune Qwen2.5-1.5B-Instruct to output structured JSON (`category`, `urgency`
 
 ## Architecture Diagram
 
-`diagrams/architecture.png` (source: `diagrams/architecture.mmd`) — added 2026-09-21, showing the Config/Data/Training/Evaluation/Serving/Reporting layer split and data flow described in this doc. Also embedded in the README.
+`diagrams/phase0-classifier.png` (source: `diagrams/phase0-classifier.mmd`) — added 2026-09-21, showing the Config/Data/Training/Evaluation/Serving/Reporting layer split and data flow described in this doc. It was embedded in the README until the project became Pointwise.
 
 ## Distribution Plan
 

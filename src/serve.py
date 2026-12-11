@@ -1,5 +1,5 @@
-"""FastAPI demo endpoints. No auth, no scaling, no production infra (design doc
-premise 4) — a local demo for interview purposes.
+"""The Pointwise FastAPI server: request limits, a bounded GPU queue, an optional API key, probes and a drain on
+shutdown. One process per GPU. The operator's guide is docs/production.md.
 
 Two models, each switched on by an env var, at least one required:
 - ADAPTER_DIR: the Phase 0 Banking77 classifier at POST /predict.
