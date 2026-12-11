@@ -5,7 +5,7 @@ import subprocess
 
 import modal
 
-MODEL = "Qwen/Qwen3-1.7B-Base"  # same as src/train.py MODEL_NAME
+MODEL = "Qwen/Qwen3-1.7B-Base"  # same as src/pointwise/train.py MODEL_NAME
 
 app = modal.App("pointwise")
 weights = modal.Volume.from_name("pointwise-weights")
@@ -51,7 +51,7 @@ image = (
     scaledown_window=60,  # idle seconds before the container stops
     timeout=3600,
 )
-@modal.concurrent(max_inputs=16)  # matches POINTWISE_MAX_QUEUE=16; beyond that the server answers 503 itself
+@modal.concurrent(max_inputs=16)  # equals POINTWISE_MAX_QUEUE=16, so Modal probably holds extra requests before the server can answer 503 (TODOS.md)
 @modal.web_server(8000, startup_timeout=300)
 def serve():
     subprocess.Popen(["python", "-m", "src.serve_main"], cwd="/app")

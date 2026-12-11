@@ -6,6 +6,8 @@ Running record of every decision, scope change, and milestone on this project, i
 
 ---
 
+> **Superseded 2026-11-21:** this logbook covers the original banking-classifier scaffold. The project is now Pointwise (on `main`; phases 0-6 and production hardening done). Current state is in `README.md` and `TODOS.md`; the Status and Open Items below are historical.
+
 ## Status (as of 2026-09-21)
 
 - **Stage:** Scaffold complete, all 23 tests passing, design re-validated against 2026 market data, architecture diagram published. Real Colab training run has **not** happened yet — README results are still placeholders.
@@ -121,3 +123,25 @@ Created the first architecture diagram for the project (none existed previously 
 - [ ] FastAPI + Gradio demo — build and verify live; this is the most cut-able item if time runs short (see design doc risk note); consider a recorded GIF as a live-demo fallback given CPU-only multi-second latency.
 - [ ] P3 (deferred, low priority): `/health` + `/model-info` endpoints on `serve.py`.
 - [ ] P3 (deferred, low priority): cost-equivalent line item in README (free Colab T4-hours → paid-GPU dollar equivalent).
+
+## 2026-11-21 — Monitoring and docs (Pointwise)
+- Replaced the Prometheus `/metrics` endpoint with OpenTelemetry metrics pushed to Grafana Cloud (PR #4, `b6c34c1`); Modal Secret `pointwise-grafana`. Dashboard JSON `docs/grafana-dashboard.json` (PR #5), guide `docs/monitoring.md`; cost panels are a GPU-only estimate at $0.59/h.
+- README updated with open-loop load results (server saturates near 6 req/s and sheds load with 503s), an Apple Silicon note (MPS works, ~65x slower than T4) and missing repo entries (`4de4b25`, pushed to `main`).
+- Test count: about 328 with `peft` installed; a local run without it gave 207 passed, 5 skipped.
+- Next (not started, awaiting owner approval): public Hugging Face Space demo, spec `docs/superpowers/specs/2026-11-03-demo-space-design.md`.
+
+## 2026-12-04 — Due-diligence review (Pointwise)
+- Read-only review, no code changed.
+- Findings, documented not fixed: reported ECE measures the top probability, not the `confidence` field the API returns; Modal concurrency likely stops the server's own queue-full 503 from firing and drain is unverified; GPU lock is not FIFO; trained on states up to 384 tokens but serving accepts 4096; API auth is optional and defaults to open; `src/data.py` breaks under `datasets` 5 (serving unaffected); `src/serve.py` docstring still says "No auth ... local demo" (fixed 2026-12-11).
+
+## 2026-12-11 — Local GPU serving, demo Space redesign, portfolio plan (Pointwise)
+- Demo Space redesigned: HF Gradio/Docker Spaces need a paid plan, so a free static Space in `space/` embeds the existing Modal Gradio demo (commit `41dd924`); static-Space deploy steps added to `docs/modal-demo.md`. The embedded demo showed "not configured" in a local browser test, as expected: that test ran without a service address or key.
+- Served the model locally on the RTX 2060 SUPER (8 GB) from `.venv-gpu`: ~4.7 GB VRAM, ~125-140 ms median per request; server stopped afterwards.
+- Local Windows test run: 226 passed, 31 errors (PermissionError), 2 GPU busy-time serving tests failed. `/v1/systemone` returns 500 `decision_failed` on deeply nested state input.
+- Repo audit: rate limit keyed on client host, stale architecture diagram, untracked private files not gitignored.
+
+## 2026-12-11 — README and docs corrected (Pointwise)
+- README rewritten for a first-time reader: results before setup, and the comparison with untrained Qwen2.5-1.5B-Instruct (better overall) stated up front. Docker setup moved to `docs/production.md`, section 2.
+- Docs now say ECE was measured on the top probability, and that `confidence` is a certainty score.
+- `diagrams/architecture.mmd` now shows Pointwise; the classifier diagram is `diagrams/phase0-classifier.*`.
+- Ran the three demo examples on the live page, one from a cold start (20.4 s); all gave the expected answer. Recorded `docs/demo.gif`. No key appeared in the browser's requests.
