@@ -24,7 +24,7 @@ jobs:
   test-full:
     # The whole suite on CPU with the pinned requirements: tiny random models, no weights. The serving tests skip
     # themselves when peft, httpx or the Qwen tokenizer is missing, so the tokenizer is fetched first and the job
-    # fails if they did not run (a silent skip once dropped the suite from ~283 to ~141 tests unnoticed).
+    # fails if they did not run (a silent skip once halved the suite unnoticed).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

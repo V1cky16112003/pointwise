@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pointwise</title>
+<style>
+  html { color-scheme: light dark; }
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; font: 14px/1.5 system-ui, sans-serif; }
+  p { margin: 0; padding: 8px 16px; }
+  iframe { flex: 1; width: 100%; border: 0; }
+</style>
+</head>
+<body>
+<p>The page can take a few seconds to load. If it stays blank, <a id="link" target="_blank" rel="noopener">open the demo directly</a>
+or see the <a href="https://github.com/V1cky16112003/pointwise" target="_blank" rel="noopener">code and results</a>.</p>
+<iframe id="demo" title="Pointwise live demo"></iframe>
+<script>
+  // The pointwise-demo address from `modal deploy deploy/modal_demo.py`. Never put the API key in this Space:
+  // everything in a static Space, its secrets included, is readable in the browser.
+  const DEMO_URL = "https://v1cky16112003--pointwise-demo-web.us-east.modal.run";
+  document.getElementById("link").href = DEMO_URL;
+  document.getElementById("demo").src = DEMO_URL;
+</script>
+</body>
+</html>

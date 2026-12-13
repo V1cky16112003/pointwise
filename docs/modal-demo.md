@@ -27,8 +27,24 @@ modal deploy deploy/modal_demo.py     # the permanent URL to share
 
 - Each visitor IP gets 6 runs a minute (`DEMO_RATE_LIMIT`). The limit is in memory and per container, and Modal's proxy
   may hide the real IP, so treat it as a speed bump. The spend limit in the Modal dashboard is the hard stop.
+- The page itself sleeps after two idle minutes, so it can take a few seconds to open, on top of the GPU's 20.
 - At most 4 questions, 10 options per question and 3,000 characters of state per run.
 - `max_containers=1`: Gradio keeps a visitor's session in one container. Do not raise it.
 - Anyone with the URL can wake the GPU; keep sharing it to people you mean to.
-- The three examples were chosen from Pointwise's strongest tasks and were not run before release. If one looks poor,
+- The three examples were chosen from Pointwise's strongest tasks. All three gave the expected answer on the live page on
+  2026-12-11: `card_not_arrived` (1.00), yes (0.79), and `positive` (0.99) with no complaint (p(yes) 0.02). The first run
+  after idle took 20.4 s, later ones about 0.5 s. If one looks poor,
   edit `PRESETS` in `demo/pointwise_app.py` and redeploy.
+
+## Show it on Hugging Face
+
+Hugging Face charges for Gradio Spaces (checked 2026-12-11) but static Spaces are free. `space/` is a static page that
+embeds the Modal page above, so the demo must be deployed on Modal first.
+
+1. Check that `DEMO_URL` in `space/index.html` is the address `modal deploy deploy/modal_demo.py` prints.
+2. On huggingface.co: New Space, name `pointwise`, SDK **Static**, visibility **Public**.
+3. In the Space's Files tab, upload `space/README.md` and `space/index.html`, replacing the files already there.
+4. Open the Space in a private window and repeat the checks above.
+
+Never add `POINTWISE_API_KEY` to the Space: a static Space exposes its secrets to the browser. The Space makes the demo
+easier to find, so keep a Modal spend limit set.

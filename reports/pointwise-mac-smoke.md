@@ -28,5 +28,5 @@ Code change: the server picks `mps` when there is no CUDA, and loads in fp16 the
 k=8, the first call took 36 s (MPS compiling its kernels), then 7.4, 8.1 and 2.8 s. With the fp16 model (~3.4 GB) and
 macOS sharing 8 GB, the machine swaps. A T4 takes about 140 ms. Use an M1 for development and demos, not for serving.
 
-**Not measured:** MPS answers against the T4 on the same request, memory use, and anything under load. The README
-example's numbers (0.71 / 0.34) are illustrative (README says so), not a T4 measurement to compare against.
+**Not measured:** MPS answers against the T4 on the same request, memory use, and anything under load. When this
+was written the README example showed made-up numbers (0.71 / 0.34); since 2026-12-11 it shows the answer above.

@@ -1,6 +1,6 @@
 # Pointwise decision server (POST /v1/systemone) on one NVIDIA GPU.
 # Build:  docker build -t pointwise .
-# Run:    see README "Run it in Docker". Weights, metrics and the HF model cache are mounted at run time, never baked in.
+# Run:    see docs/production.md, section 2. Weights, metrics and the HF model cache are mounted at run time, never baked in.
 #
 # The CUDA base only supplies the user-space CUDA libraries' environment; the torch wheel brings its own CUDA 12.8
 # runtime, so the base's 12.8 must match the wheel's cu128 and the host driver must support 12.8 (driver >= 570).

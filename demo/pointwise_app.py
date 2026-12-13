@@ -22,7 +22,7 @@ RATE_LIMIT = int(os.environ.get("DEMO_RATE_LIMIT", "6"))  # requests per IP per 
 _seen: dict[str, deque] = defaultdict(deque)
 POOL = ThreadPoolExecutor(max_workers=2)
 
-# Chosen from the sources Pointwise scored best on (README, Results). Not run against the live service before release.
+# Chosen from the sources Pointwise scored best on (README, Results). Live answers: docs/modal-demo.md.
 PRESETS = {
     "Route a customer message": {
         "state": "My new card still has not arrived, and it has been two weeks since I ordered it.",
@@ -90,7 +90,7 @@ def run(state: str, questions_json: str, request: gr.Request):
 
 def build() -> gr.Blocks:
     with gr.Blocks(title="Pointwise") as demo:
-        gr.Markdown("# Pointwise\nTyped questions in, calibrated probabilities out. One forward pass, no text generated. "
+        gr.Markdown("# Pointwise\nTyped questions in, a probability for every option out. One forward pass, no text generated. "
                     "A fine-tuned Qwen3-1.7B on a Modal T4. "
                     f"[Code and docs]({REPO}) · [Production notes]({REPO}/blob/main/docs/production.md)\n\n"
                     "_The first request after a quiet minute can take about 20 seconds while the GPU wakes._")
@@ -102,8 +102,10 @@ def build() -> gr.Blocks:
         with gr.Accordion("Raw response", open=False):
             raw = gr.Code(language="json")
         with gr.Accordion("Limitations", open=False):
-            gr.Markdown("- Confidence is only roughly calibrated: expected calibration error 0.056 out of domain, just over the "
-                        "0.05 target. Do not use it to pick out a safe subset.\n"
+            gr.Markdown("- Probabilities are only roughly calibrated: expected calibration error 0.056 out of domain, over the 0.05 "
+                        "target, measured on the top probability. Do not use them to pick out a safe subset.\n"
+                        "- `confidence` is a 0-1 certainty score, not the chance of being right.\n"
+                        "- Untrained Qwen2.5-1.5B-Instruct is slightly more accurate overall (0.698 vs 0.678 out of domain).\n"
                         "- Weak on emotion and paraphrase tasks. Accuracy on texts longer than 384 tokens was never measured.\n"
                         f"- One training run, one seed. Full table: [docs/production.md]({REPO}/blob/main/docs/production.md).")
         preset.change(lambda p: (as_text(PRESETS[p]["state"]), json.dumps(PRESETS[p]["questions"], indent=2)), preset, [state, questions])
