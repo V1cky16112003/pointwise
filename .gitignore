@@ -37,11 +37,12 @@ artifacts/
 
 # Private working files: notes, reviews and tool state, never published
 /SESSION_HANDOFF.md
-/INTERVIEW_PREP*
-/pointwise-due-diligence.md
+INTERVIEW[-_]PREP*
+interview[-_]prep*
+*due[-_]diligence*
 /docs/designs/pointwise-next-steps.md
 /docs/designs/pointwise-portfolio-plan.md
-/project explanation document.html
+project[-_ ]explanation[-_ ]document*
 /research_notes/
 /graphify-out/
 /.venv-gpu/

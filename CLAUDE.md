@@ -22,3 +22,7 @@ When a user's request matches an available skill, invoke it via the Skill tool. 
 - **The Phase 4 gate** (pooled out-of-domain ECE after T <= 0.05) was missed at 0.0561; it is now a documented limitation, not a gate.
 - Reference design Kev (github.com/jaredpalmer/kev); its recorded negative results (label smoothing, Brier, focal loss) are not worth retrying.
 - The user is learning ML: explain a concept briefly the first time it comes up.
+
+## Interview prep docs
+- Whenever you create or update an interview prep doc (Q&A notes, STAR scripts, code walkthroughs, company research, study guides, due diligence reviews), run the `export-interview-prep:export-interview-prep` skill before ending the turn to push it to the user's private interview-prep repo. No need to ask first. If the push fails or holds a file back, tell the user.
+- This repo is public: never commit prep docs here. Name them `interview-prep*` or `*due-diligence*` (`.gitignore` covers those names in any folder); if a prep doc needs another name, add it to `.gitignore` before writing it.
