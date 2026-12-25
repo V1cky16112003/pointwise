@@ -145,3 +145,8 @@ Created the first architecture diagram for the project (none existed previously 
 - Docs now say ECE was measured on the top probability, and that `confidence` is a certainty score.
 - `diagrams/architecture.mmd` now shows Pointwise; the classifier diagram is `diagrams/phase0-classifier.*`.
 - Ran the three demo examples on the live page, one from a cold start (20.4 s); all gave the expected answer. Recorded `docs/demo.gif`. No key appeared in the browser's requests.
+
+## 2026-12-15 — CV/portfolio copy and demo video (Pointwise)
+- No repo code changed. Drafted a 2-bullet CV version and a 4-bullet portfolio version of the project description (given in chat, not saved to the repo).
+- Made a 15 s portfolio demo video, animated from real screenshots of the live Modal demo (cursor, clicks, zooms and bar fill are added, not a screen recording). Latest cut, full page width: `~/Desktop/pointwise-demo-v4.{mp4,webm}` (1280×800) and `pointwise-demo-v4-4k.{mp4,webm}` (3840×2400).
+- Next: owner plays the video through before publishing. The render scripts are only in a temporary scratchpad.
